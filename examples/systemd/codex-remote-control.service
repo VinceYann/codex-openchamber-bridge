@@ -1,0 +1,17 @@
+[Unit]
+Description=Start the managed Codex remote-control daemon (optional example)
+After=network.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+Environment=PATH=%h/.local/node/bin:%h/.local/bin:/usr/local/bin:/usr/bin:/bin
+ExecStart=%h/.local/node/bin/codex app-server daemon start
+ExecStart=%h/.local/node/bin/codex app-server daemon enable-remote-control
+ExecStop=%h/.local/node/bin/codex app-server daemon stop
+Restart=on-failure
+RestartSec=15
+TimeoutStartSec=120
+
+[Install]
+WantedBy=default.target

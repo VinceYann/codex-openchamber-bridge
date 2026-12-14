@@ -1,0 +1,31 @@
+{
+  "name": "codex-openchamber-bridge",
+  "version": "1.2.2",
+  "description": "Let Codex (GPT) orchestrate DeepSeek workers in OpenChamber, with a live dispatch dashboard.",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "test": "node --test *.test.mjs",
+    "dashboard": "node dashboard.mjs"
+  },
+  "keywords": [
+    "codex",
+    "openchamber",
+    "mcp",
+    "deepseek",
+    "opencode",
+    "dashboard",
+    "ai-agents"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/VinceYann/codex-openchamber-bridge.git"
+  },
+  "bugs": {
+    "url": "https://github.com/VinceYann/codex-openchamber-bridge/issues"
+  },
+  "homepage": "https://github.com/VinceYann/codex-openchamber-bridge"
+}
