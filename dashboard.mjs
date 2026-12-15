@@ -90,6 +90,9 @@ function discoverConnection() {
     const u = new URL(process.env.OPENCHAMBER_AGENT_TOOL_URL);
     return { baseUrl: `http://${u.host}`, token: process.env.OPENCHAMBER_AGENT_TOOL_TOKEN, source: 'agent-tool-env' };
   }
+  if (desiredPort) {
+    return { baseUrl: `http://127.0.0.1:${desiredPort}`, token: '', source: 'local-desktop' };
+  }
   throw new Error('OpenChamber 桌面服务未运行或找不到桌面令牌');
 }
 

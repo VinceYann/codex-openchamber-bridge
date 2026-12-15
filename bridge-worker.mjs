@@ -147,6 +147,12 @@ function discoverConnection() {
     return { baseUrl: `http://${u.host}`, token: process.env.OPENCHAMBER_AGENT_TOOL_TOKEN, source: 'agent-tool-env' };
   }
 
+  // Newer OpenChamber desktop builds may not expose a client token in renderer
+  // process args; their loopback control API can be called directly.
+  if (desiredPort) {
+    return { baseUrl: `http://127.0.0.1:${desiredPort}`, token: '', source: 'local-desktop' };
+  }
+
   throw new ToolError(
     '无法连接 OpenChamber：没有找到运行中的 OpenChamber 桌面服务。请确认 OpenChamber 桌面 App 正在运行；如果用的是独立服务器，请在 ~/.config/codex-openchamber-bridge.json 写入 {"url":"http://127.0.0.1:<端口>","token":"<client token>"}。'
   );
