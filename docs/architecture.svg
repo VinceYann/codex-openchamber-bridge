@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 548" width="1040" height="548" role="img" aria-labelledby="title desc">
+  <title id="title">Codex 与 OpenChamber 的派活和验收流程</title>
+  <desc id="desc">Codex 经 MCP 桥派活。DeepSeek 在共享工作目录实现功能，Codex 随后验收和修复。看板同时读取桥的事件和 OpenChamber 会话状态。</desc>
+  <defs>
+    <pattern id="paper" width="28" height="28" patternUnits="userSpaceOnUse">
+      <path d="M28 0H0V28" fill="none" stroke="#e6dece" stroke-width="1"/>
+    </pattern>
+    <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+      <path d="M0 0L8 4 0 8Z" fill="#433e35"/>
+    </marker>
+    <marker id="blue" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+      <path d="M0 0L8 4 0 8Z" fill="#416886"/>
+    </marker>
+    <style>
+      text { font-family: "PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sans-serif; text-anchor:middle; fill:#28251f }
+      .tag { font: bold 15px monospace; letter-spacing:2px }
+      .head { font-size:27px; font-weight:700 }
+      .body { font-size:20px }
+      .caption { font: 16px monospace }
+      .flow { fill:none; stroke:#433e35; stroke-width:2.5; marker-end:url(#arrow) }
+      .event { fill:none; stroke:#416886; stroke-width:2.5; stroke-dasharray:7 5; marker-end:url(#blue) }
+      .red { fill:#b63c18 } .green { fill:#006e67 } .blue { fill:#365c79 }
+    </style>
+  </defs>
+  <rect width="1040" height="548" rx="18" fill="#f6f1e6"/>
+  <rect width="1040" height="548" rx="18" fill="url(#paper)"/>
+  <text x="158" y="38" class="tag red">01 / ORCHESTRATE</text>
+  <text x="520" y="38" class="tag">02 / DISPATCH</text>
+  <text x="882" y="38" class="tag green">03 / IMPLEMENT</text>
+  <rect x="31" y="58" width="254" height="134" rx="10" fill="#fff4eb" stroke="#cb5026" stroke-width="2"/>
+  <text x="158" y="100" class="head red">Codex</text>
+  <text x="158" y="134" class="body">拆解需求 · 登记目标</text>
+  <text x="158" y="166" class="caption">openchamber-lead</text>
+  <rect x="390" y="58" width="260" height="134" rx="10" fill="#28251f"/>
+  <text x="520" y="100" class="head" style="fill:#fffaf0">MCP Bridge</text>
+  <text x="520" y="134" class="body" style="fill:#fffaf0">管理会话 · 目录互斥</text>
+  <text x="520" y="166" class="caption" style="fill:#e9ddc2">server → worker</text>
+  <rect x="755" y="58" width="254" height="134" rx="10" fill="#edf8f2" stroke="#008379" stroke-width="2"/>
+  <text x="882" y="100" class="head green">OpenChamber</text>
+  <text x="882" y="134" class="body">DeepSeek 实现功能</text>
+  <text x="882" y="166" class="caption">Flash · max · build</text>
+  <path class="flow" d="M285 129H386"/>
+  <path class="flow" d="M650 129H751"/>
+  <text x="337" y="114" class="caption">stdio</text>
+  <text x="702" y="114" class="caption">HTTP API</text>
+  <path class="flow" d="M158 192V422"/>
+  <path class="flow" d="M882 192V422"/>
+  <path class="event" d="M520 192V274"/>
+  <text x="451" y="242" class="caption blue">events.jsonl</text>
+  <path class="event" d="M796 192V321Q796 331 786 331H691"/>
+  <text x="744" y="315" class="body blue">会话状态</text>
+  <rect x="353" y="278" width="334" height="105" rx="10" fill="#f2f7fc" stroke="#597c98" stroke-width="1.8"/>
+  <text x="520" y="321" class="head blue">实时任务看板</text>
+  <text x="520" y="357" class="body">工单 · 等待提醒 · 调度流水</text>
+  <rect x="48" y="287" width="220" height="50" rx="25" fill="#fbe5d5"/>
+  <text x="158" y="319" class="body red">② 验收与修复</text>
+  <rect x="802" y="287" width="160" height="50" rx="25" fill="#d5ece4"/>
+  <text x="882" y="319" class="body green">① 写入代码</text>
+  <rect x="31" y="426" width="978" height="88" rx="10" fill="#fffcf5" stroke="#60594b" stroke-width="1.8"/>
+  <text x="520" y="464" class="head">同一个 Git 工作目录</text>
+  <text x="520" y="495" class="body">DeepSeek 结束后，Codex 检查差异、运行测试并修复问题</text>
+</svg>
