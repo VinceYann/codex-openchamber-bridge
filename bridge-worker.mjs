@@ -12,7 +12,7 @@ import path from 'node:path';
 import readline from 'node:readline';
 import { fileURLToPath } from 'node:url';
 
-const VERSION = '1.2.2';
+const VERSION = '1.2.3';
 const DEFAULT_MODEL = 'opencode-go/deepseek-v4.1-flash';
 const DEFAULT_VARIANT = 'max';
 const DEFAULT_AGENT = 'build';

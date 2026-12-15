@@ -73,7 +73,7 @@ test('same stdio survives graceful reload and worker failure without replay', {t
     const ids=execFileSync('pgrep',['-P',String(p.pid)],{encoding:'utf8'}).trim().split(/\s+/);
     return Number(ids.at(-1));
   }
-  assert.equal((await rpc(1,'initialize')).result.serverInfo.version,'1.2.2');
+  assert.equal((await rpc(1,'initialize')).result.serverInfo.version,'1.2.3');
   const first=child();
   p.kill('SIGHUP');
   await new Promise(resolve=>setTimeout(resolve,150));

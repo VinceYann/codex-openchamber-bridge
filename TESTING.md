@@ -1,6 +1,6 @@
 # Codex × OpenChamber 桥测试文档
 
-- 版本：1.2.2
+- 版本：1.2.3
 - 适用：本机 macOS / Linux，本地 OpenChamber 与远程 headless OpenChamber
 - 被测组件：`server.mjs` + `bridge-worker.mjs`、`openchamber-lead` 技能、Codex 全局规则、`dashboard.mjs` + `dashboard.html`、`install.mjs`
 
