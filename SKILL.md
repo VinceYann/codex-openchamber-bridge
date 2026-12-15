@@ -17,8 +17,8 @@ description: >-
 - `openchamber_health`：检查桥接连接；怀疑 OpenChamber 没开/重启过时先调它。
 - `openchamber_sessions`：列会话和状态（idle / busy / waiting）。
 - `openchamber_models`：查可用模型（默认派活模型 `opencode-go/deepseek-v4.1-flash`，variant `max`）。
-- `openchamber_dispatch`：新建 DeepSeek 会话并派任务，返回 `sessionId`、`baselineMessageId`；不传 model/agent/variant 时默认 `opencode-go/deepseek-v4.1-flash` / `build` / `max`。
-- `openchamber_send`：给已空闲的会话派后续任务。
+- `openchamber_dispatch`：**新建** DeepSeek 会话并派任务（只用于新目标首轮或确需新会话时），返回 `sessionId`、`baselineMessageId`；不传 model/agent/variant 时默认 `opencode-go/deepseek-v4.1-flash` / `build` / `max`。
+- `openchamber_send`：**默认续派路径**——给已空闲的现有会话派后续任务，保留 DeepSeek 上下文；`sessionId` 省略时自动选择该目录最近更新的空闲会话。
 - `openchamber_wait`：等待会话不再 busy，返回状态与最后一条 assistant 回复。
 - `openchamber_messages`：读取会话文本消息。
 - `openchamber_projects`：列出 OpenChamber 项目。
@@ -42,15 +42,17 @@ description: >-
 ## 流程
 
 1. **确认目标并登记看板**：要改哪个仓库（绝对路径）、用户要的结果。能从上下文和仓库推断的不要多问。先调用 `openchamber_track {phase:"goal", directory, title, detail}` 登记目标。
-2. **看现状**：`git status --short`、`git log -n 3 --oneline`；再 `openchamber_sessions {directory}` 确认该目录没有 busy / waiting 的会话。有 busy 就先 `openchamber_wait`；有 waiting 就告诉用户去 OpenChamber 处理后再继续。
+2. **看现状与已有会话**：`git status --short`、`git log -n 3 --oneline`；再 `openchamber_sessions {directory}` 检查该目录的会话：有 busy 就先 `openchamber_wait`；有 waiting 就告诉用户去 OpenChamber 处理后再继续；如果已有最近更新的空闲（idle）会话，记下它的 `sessionId` 作为本目标复用的候选。
 3. **拆任务**：每轮只派一个边界清晰的任务。不要把整个大需求一次性丢给 DeepSeek；按可独立验收的增量拆。
-4. **派活**：调用 `openchamber_dispatch`：
+4. **首轮派活（仅在需要新会话时）**：如果该目录没有可复用的空闲会话，调用 `openchamber_dispatch`：
    - `directory` = 仓库绝对路径
    - `title` = 简短任务名
    - `prompt` = 用下面的任务模板写的完整说明
    - `model`、`agent`、`variant` 全部省略——默认就是 `opencode-go/deepseek-v4.1-flash`、`build`、`max`，不要改成别的模型或档位（除非用户明确要求）
    - `wait: true`，`timeoutSec: 300`
    记下返回的 `sessionId` 和 `baselineMessageId`。
+   已有相关空闲会话时不要新建，直接按第 4b 步续用。
+4b. **后续轮次（默认复用同一会话）**：同一目标内的后续功能、上一轮验收后的补充、补测试、你修完 bug 后的继续开发，一律调用 `openchamber_send` 发回**同一个** `sessionId`（`wait: true`，`timeoutSec: 300`），**不要再用 `openchamber_dispatch` 新建**。如果当前 Codex 上下文里没有 `sessionId`，可省略 `sessionId` 调用 `openchamber_send`（自动选择该目录最近空闲会话），或先 `openchamber_sessions {directory}` 找到它。
 5. **等待**：
    - 返回 `timedOut: true` 且仍在 busy：再调用 `openchamber_wait {sessionId, directory, baselineMessageId, timeoutSec: 300}` 继续等，直到 idle 或 waiting。不要用 sleep 轮询，不要用 shell 直接调 opencode。
    - 返回 `status.type` 为 `waiting`：DeepSeek 在等用户回答问题或授权。把会话和等待原因告诉用户，然后停下，等用户说继续。
@@ -60,7 +62,7 @@ description: >-
    - 用 `git status --short`、`git diff`（或直接读改动文件）逐项核对需求。
    - 自己运行相关测试/构建/脚本。DeepSeek 说"已通过"不算数。
 7. **修 bug（全部归你）**：发现 bug 时，先 `openchamber_track {phase:"fixing", sessionId, directory, detail:"<bug 简述>"}`；DeepSeek 已 idle，你直接在该仓库修改并自己跑测试验证。**不要把 bug 修回给 DeepSeek**（除非用户明确改规则）。修完复验通过后调用 `openchamber_track {phase:"done", sessionId, directory}`，再进入第 8 步或收尾。若这一轮没有 bug，验收通过后同样调用 `done`。
-8. **后续功能**：如果还有新的功能开发，用 `openchamber_send` 发回同一个会话（或为新任务 `openchamber_dispatch` 新会话），在任务说明里写清楚你已经修过哪些东西。同样 `wait: true, timeoutSec: 300`，超时后用新的 `baselineMessageId` 调 `openchamber_wait`。
+8. **后续功能**：继续用 `openchamber_send` 发回同一个会话（带 `sessionId`，`wait: true, timeoutSec: 300`），在任务说明里写清楚你已经修过哪些东西。超时后用新的 `baselineMessageId` 调 `openchamber_wait`。**不要因为一轮验收完成就新开会话**；只有满足下方“会话复用规则”的例外条件才用 `openchamber_dispatch`。
 9. **收尾**：全部通过后，调用 `openchamber_track {phase:"goal_done", directory, detail:"<最终结果摘要>"}`，再向用户简短汇报：做了什么、改了哪些文件、跑了哪些测试及结果、OpenChamber 里对应的 DeepSeek 会话（用户可去看过程）、遗留问题。半自动模式到此为止，不要擅自开始用户的另一个目标。
 
 ## 派给 DeepSeek 的任务模板
@@ -77,6 +79,13 @@ description: >-
 验收标准：<可检查的条件>
 完成后：运行 <测试命令>，并在最终回复里列出：改动文件、关键实现、运行的命令与真实输出、未解决的问题。
 ```
+
+## 会话复用规则（默认，省上下文与时间）
+
+- 同一目标从第二轮起**必须**复用第一轮的 `sessionId`，使用 `openchamber_send`，不得每轮重新 `openchamber_dispatch`。
+- 用户开启新的目标但仍在同一仓库时：只要 `openchamber_sessions {directory}` 里有相关且最近更新的空闲会话，也优先用 `openchamber_send` 续用（即使不是本轮新建的会话；不知道 `sessionId` 就省略它自动选最新空闲会话）。
+- 仅在以下情况才用 `openchamber_dispatch` 新建会话：① 该目录没有空闲会话；② 现有会话 busy/waiting/不可用；③ 切换到互不相关的任务且旧会话上下文会干扰；④ 旧会话上下文过长或质量明显下降；⑤ 用户明确要求新开会话。
+- “上一轮验收完成/修完 bug”不是新开会话的理由；后续迭代应继续同一会话。
 
 ## 规则
 

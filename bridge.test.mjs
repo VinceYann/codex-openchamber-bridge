@@ -110,6 +110,60 @@ test('isolated MCP and dashboard', {timeout:20000}, async t => {
   assert.ok(JSON.parse(data).goals.some(g=>g.id==='g'));
 });
 
+test('openchamber_send resumes the latest idle session when sessionId is omitted', {timeout:15000}, async t => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'send-reuse-'));
+  const sent = [];
+  let created = 0;
+  const mock = http.createServer(async (req, res) => {
+    if (req.url === '/health') return res.end('{}');
+    let body = '';
+    for await (const chunk of req) body += chunk;
+    const { action, input } = JSON.parse(body);
+    res.setHeader('content-type', 'application/json');
+    if (action === 'session.list') return res.end(JSON.stringify({ sessions: [
+      { id: 'old-idle', title: 'old', status: { type: 'idle' }, updated: 100 },
+      { id: 'new-idle', title: 'new', status: { type: 'idle' }, updated: 200 },
+    ] }));
+    if (action === 'session.status') return res.end(JSON.stringify({ sessionId: input.sessionId, sessionStatus: { type: 'idle' } }));
+    if (action === 'session.messages') return res.end('{"messages":[]}');
+    if (action === 'session.send') { sent.push(input); return res.end(JSON.stringify({ sessionId: input.sessionId, sessionStatus: { type: 'idle' } })); }
+    if (action === 'session.create') { created++; return res.end(JSON.stringify({ sessionId: 'should-not-create' })); }
+    res.statusCode = 500;
+    res.end('{}');
+  });
+  await new Promise(resolve => mock.listen(0, '127.0.0.1', resolve));
+  const port = mock.address().port;
+  const child = spawn(process.execPath, ['server.mjs'], {
+    env: { ...process.env, HOME: home, OPENCHAMBER_BRIDGE_URL: 'http://127.0.0.1:' + port, OPENCHAMBER_BRIDGE_TOKEN: 'test-only', OPENCHAMBER_BRIDGE_DASHBOARD_PORT: String(port) },
+  });
+  t.after(async () => {
+    child.stdin.end();
+    if (child.exitCode === null && !child.signalCode) await once(child, 'exit');
+    mock.close();
+    fs.rmSync(home, { recursive: true, force: true });
+  });
+  const lines = readline.createInterface({ input: child.stdout })[Symbol.asyncIterator]();
+  let id = 0;
+  async function rpc(method, params = {}) {
+    const i = ++id;
+    child.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: i, method, params }) + '\n');
+    return JSON.parse((await lines.next()).value);
+  }
+  await rpc('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 't', version: '1' } });
+  child.stdin.write(JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' }) + '\n');
+  const tools = await rpc('tools/list');
+  const sendTool = tools.result.tools.find(tool => tool.name === 'openchamber_send');
+  assert.deepEqual(sendTool.inputSchema.required, ['directory', 'prompt']);
+  const res = await rpc('tools/call', { name: 'openchamber_send', arguments: { directory: home, prompt: 'follow-up without session id' } });
+  assert.ok(!res.result.isError, JSON.stringify(res.result));
+  const out = JSON.parse(res.result.content[0].text);
+  assert.equal(out.sessionId, 'new-idle');
+  assert.equal(out.autoPicked, true);
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].sessionId, 'new-idle');
+  assert.equal(created, 0);
+});
+
 test('dashboard limits, portable startup and tunnel match documentation', () => {
   const read = file => fs.readFileSync(file,'utf8');
   const doc = read('README.md'), html = read('dashboard.html');

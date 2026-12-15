@@ -1,6 +1,6 @@
 {
   "name": "codex-openchamber-bridge",
-  "version": "1.2.3",
+  "version": "1.2.4",
   "description": "Let Codex (GPT) orchestrate DeepSeek workers in OpenChamber, with a live dispatch dashboard.",
   "license": "MIT",
   "type": "module",

@@ -22,6 +22,8 @@
 
 同一目录默认串行执行。桥用跨进程文件锁协调请求，发现正在运行或等待处理的会话时会拒绝重复派活。
 
+同一目标内的多次迭代默认复用同一个 DeepSeek 会话：首轮用 `openchamber_dispatch` 新建，后续用 `openchamber_send` 发回该会话（省略 `sessionId` 时自动选择该目录最近更新的空闲会话），只有没有可用空闲会话、切换到无关任务、上下文过长或用户明确要求新会话时才新建，以保留上下文并节省时间。
+
 ## 快速开始
 
 需要 macOS 或 Linux、Node.js **18+**、已登录且支持 MCP 和 Skills 的 Codex，以及正在运行的 OpenChamber。桥只用 Node 内置模块，无需安装 npm 依赖。
@@ -114,7 +116,7 @@ ssh -L 4781:127.0.0.1:4780 -N your-server
 { "url": "http://127.0.0.1:<port>", "token": "<client token>" }
 ```
 
-未手动配置时，桥会尝试发现本机桌面 App 或回环地址上的 headless 服务。桌面连接会读取本地设置和运行中进程的客户端参数。桥依赖 OpenChamber 的内部 `/api/openchamber/control` 接口，升级后建议重新检查连接。
+未手动配置时，桥会尝试发现本机桌面 App 或回环地址上的 headless 服务。桌面连接会读取本地设置和运行中进程的客户端参数；较新版本若没有暴露客户端参数，则直接使用本地回环控制接口（`local-desktop`）。桥依赖 OpenChamber 的内部 `/api/openchamber/control` 接口，升级后建议重新检查连接。
 
 执行位置保存在 `~/.config/codex-openchamber-bridge/machine.json`。例如 Linux 工作站可用 `MACHINE_KIND=local MACHINE_LABEL=本机 node install.mjs` 指定位置。
 
@@ -129,8 +131,8 @@ ssh -L 4781:127.0.0.1:4780 -N your-server
 | `openchamber_projects` | 列出项目 |
 | `openchamber_models` | 搜索模型及可用档位 |
 | `openchamber_sessions` | 检查会话及忙闲状态 |
-| `openchamber_dispatch` | 新建会话并派活 |
-| `openchamber_send` | 给空闲会话发送后续任务 |
+| `openchamber_dispatch` | 仅在新目标首轮或确需新会话时新建会话并派活 |
+| `openchamber_send` | 默认续派路径：向现有空闲会话发送后续任务，保留上下文；省略 `sessionId` 时自动选择该目录最近空闲会话 |
 | `openchamber_wait` | 等待会话，回收最新回复 |
 | `openchamber_messages` | 查询会话消息 |
 | `openchamber_track` | 记录目标、验收、修复、完成或阻塞阶段 |

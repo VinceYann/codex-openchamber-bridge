@@ -12,7 +12,7 @@ import path from 'node:path';
 import readline from 'node:readline';
 import { fileURLToPath } from 'node:url';
 
-const VERSION = '1.2.3';
+const VERSION = '1.2.4';
 const DEFAULT_MODEL = 'opencode-go/deepseek-v4.1-flash';
 const DEFAULT_VARIANT = 'max';
 const DEFAULT_AGENT = 'build';
@@ -638,9 +638,26 @@ async function toolDispatch(args, signal) {
 }
 
 async function toolSend(args, signal) {
-  const sessionId = requireString(args, 'sessionId');
   const directory = requireDirectory(args);
   const prompt = requireString(args, 'prompt');
+  let sessionId = typeof args?.sessionId === 'string' && args.sessionId.trim() ? args.sessionId.trim() : null;
+  let autoPicked = false;
+
+  // Default to resuming the most recently updated idle session in this
+  // directory when the caller does not pass a session id.
+  if (!sessionId) {
+    const list = await control('session.list', { directory, limit: 30, withStatus: true }, { signal });
+    const sessions = Array.isArray(list?.sessions) ? list.sessions : [];
+    const statusOf = (s) => (typeof s?.status === 'string' ? s.status : s?.status?.type);
+    const idle = sessions
+      .filter((s) => statusOf(s) === 'idle' && (s.id || s.sessionId))
+      .sort((a, b) => (Number(b.updated) || 0) - (Number(a.updated) || 0));
+    if (idle.length === 0) {
+      throw new ToolError('该目录没有可续用的空闲 DeepSeek 会话；如需新建会话请调用 openchamber_dispatch。');
+    }
+    sessionId = idle[0].id || idle[0].sessionId;
+    autoPicked = true;
+  }
 
   const stRes = await control('session.status', { sessionId, directory }, { signal });
   const currentType = stRes?.sessionStatus?.type;
@@ -676,6 +693,7 @@ async function toolSend(args, signal) {
     sessionId,
     directory: outDirectory,
     baselineMessageId,
+    autoPicked,
     status: res?.sessionStatus ?? null,
   };
   if (res?.promptDispatched != null) out.promptDispatched = res.promptDispatched;
@@ -836,7 +854,7 @@ const TOOLS = [
   {
     name: 'openchamber_dispatch',
     description:
-      '在 OpenChamber 新建一个 DeepSeek 工作会话并发送任务（默认使用 OpenCode Go 套餐的 opencode-go/deepseek-v4.1-flash，variant=max，agent=build），返回 sessionId 和 baselineMessageId。默认立即返回；wait=true 时阻塞等到会话空闲并带回最后一条 assistant 回复。为保护主目录，若同一目录已有 busy/waiting 会话会拒绝派活（除非 allowConcurrent=true）。',
+      '在 OpenChamber 新建一个 DeepSeek 工作会话并发送任务（默认使用 OpenCode Go 套餐的 opencode-go/deepseek-v4.1-flash，variant=max，agent=build），返回 sessionId 和 baselineMessageId。仅在需要新会话时使用；同一目标的后续轮次请优先用 openchamber_send 复用现有会话，以保留上下文并节省时间。默认立即返回；wait=true 时阻塞等到会话空闲并带回最后一条 assistant 回复。为保护主目录，若同一目录已有 busy/waiting 会话会拒绝派活（除非 allowConcurrent=true）。',
     inputSchema: {
       type: 'object',
       properties: {
@@ -859,11 +877,11 @@ const TOOLS = [
   {
     name: 'openchamber_send',
     description:
-      '给一个空闲的现有 DeepSeek 会话发送后续任务。若该会话 busy 或 waiting 会拒绝，先用 openchamber_wait 等它空闲。返回新的 baselineMessageId；wait=true 时阻塞等到完成并带回最后一条 assistant 回复。',
+      '给一个空闲的现有 DeepSeek 会话发送后续任务（默认的续派/复用路径，保留 DeepSeek 上下文）。sessionId 省略时自动选择该目录最近更新的空闲会话（返回 autoPicked: true 与新 baselineMessageId）；传入 sessionId 则发往指定会话。若会话 busy 或 waiting 会拒绝，先用 openchamber_wait 等它空闲。wait=true 时阻塞等到完成并带回最后一条 assistant 回复。',
     inputSchema: {
       type: 'object',
       properties: {
-        sessionId: { type: 'string', description: '目标会话 id' },
+        sessionId: { type: 'string', description: '可选；目标会话 id。省略时自动选择该目录最近更新的空闲会话' },
         directory: { type: 'string', description: '会话所在的绝对目录' },
         prompt: { type: 'string', description: '任务内容' },
         model: { type: 'string', description: '一般省略，沿用会话当前模型' },
@@ -872,7 +890,7 @@ const TOOLS = [
         wait: { type: 'boolean', description: '是否等待完成，默认 false' },
         timeoutSec: { type: 'integer', minimum: 0, maximum: 900, description: 'wait=true 时最长等待秒数，默认 300' },
       },
-      required: ['sessionId', 'directory', 'prompt'],
+      required: ['directory', 'prompt'],
       additionalProperties: false,
     },
     annotations: { readOnlyHint: false, destructiveHint: false },
